@@ -255,7 +255,6 @@ def run(url: str, goal: str, schema: dict[str, Any] | None = None, *, signed_in:
     payload: dict[str, Any] = {
         "url": url, "goal": SAFETY + "\n\n" + goal,
         "browser_profile": "lite",
-        "proxy_config": {"enabled": PROXY_ENABLED, "country_code": PROXY_COUNTRY},
         "agent_config": {"max_duration_seconds": int(min(max(TIMEOUT - 15, 30), 300))},
     }
     if schema is not None:
@@ -265,7 +264,12 @@ def run(url: str, goal: str, schema: dict[str, Any] | None = None, *, signed_in:
         profile = os.getenv("TINYFISH_PROFILE_ID", "").strip()
         if not profile:
             raise RuntimeError("Для личного кабинета задайте TINYFISH_PROFILE_ID авторизованного TinyProfile")
+        # TinyFish ignores run-level proxy_config when a saved Browser Context Profile is used.
+        # The profile's own proxy location is authoritative, so do not send a misleading override.
         payload.update(use_profile=True, profile_id=profile)
+    else:
+        # proxy_config is honored only for runs that do not use a saved profile.
+        payload["proxy_config"] = {"enabled": PROXY_ENABLED, "country_code": PROXY_COUNTRY}
     try:
         response = httpx.post(
             API, headers={"X-API-Key": KEY, "Content-Type": "application/json"},
@@ -389,7 +393,12 @@ def get_status() -> dict[str, Any]:
             "profile_configured": profile, "public_tools_ready": bool(KEY) and not CONFIG_ERRORS,
             "account_tools_ready": bool(KEY) and profile and not CONFIG_ERRORS,
             "timeout_seconds": TIMEOUT, "max_doctors": MAX_DOCTORS,
+            # Legacy fields retained for clients; they describe non-profile runs only.
             "proxy_enabled": PROXY_ENABLED, "proxy_country_code": PROXY_COUNTRY if PROXY_ENABLED else None,
+            "proxy_config_scope": "non_profile_runs_only",
+            "proxy_config_status": "requested_for_non_profile_runs" if PROXY_ENABLED else "disabled_for_non_profile_runs",
+            "profile_proxy_config_source": "browser_context_profile" if profile else "not_applicable",
+            "profile_egress_verified": False,
             "pending_confirmations": pending,
             "configuration_errors": list(CONFIG_ERRORS), "live_connection_checked": False}
 
