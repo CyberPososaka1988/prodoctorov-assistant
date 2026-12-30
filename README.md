@@ -5,9 +5,9 @@
 ## Критические действия
 
 Запись, отмена и оплата разделены на два этапа:
-1. `prepare_*` готовит действие и возвращает точные сведения + одноразовый токен. Финальная отправка не выполняется.
+1. prepare_* готовит действие и возвращает точные сведения + одноразовый токен. Финальная отправка не выполняется.
 2. Ассистент показывает пользователю врача/дату/время/условия или получателя/сумму/назначение и запрашивает явное согласие.
-3. Только после согласия вызывается соответствующий `confirm_*`.
+3. Только после согласия вызывается соответствующий confirm_*.
 4. Токен привязан к типу действия, действует 10 минут и может быть использован один раз. Оплата требует отдельного согласия.
 
 Поиск и чтение публичных страниц не требуют подтверждения.
@@ -62,11 +62,13 @@ API key: https://agent.tinyfish.ai/api-keys. Browser Context Profile созда�
 
 ## Инструменты
 
-- `search_doctors`, `inspect_doctor`, `check_availability`
-- `check_existing_appointments`
-- `prepare_booking` → `confirm_booking`
-- `prepare_cancellation` → `confirm_cancellation`
-- `prepare_payment` → `confirm_payment`
+- search_doctors, inspect_doctor, check_availability
+- check_existing_appointments
+- prepare_booking → confirm_booking
+- prepare_cancellation → confirm_cancellation
+- prepare_payment → confirm_payment
+
+Подробный алгоритм поведения ассистента и формулировки подтверждений: CHATGPT_INSTRUCTIONS.md. Спецификация и ограничения: SPEC.md, SECURITY.md.
 
 ## Проверка
 
