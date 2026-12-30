@@ -31,7 +31,7 @@ The result above is a local run. GitHub Actions tests this branch on Python 3.11
 - Live booking, cancellation or payment on ProDoctorov.
 - Current website UI and payment-provider handoff.
 - End-to-end installation in a desktop MCP client.
-- A deployed HTTPS MCP endpoint for cloud ChatGPT; local stdio is not sufficient for that connection.
+- A configured cloud ChatGPT connection, via a private [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) to stdio/HTTP or a separately deployed HTTPS MCP endpoint. Neither path was tested. Public plugin distribution requires a public HTTPS endpoint.
 
 ## Residual risks
 TinyFish is a third-party browser processor. Personal data, session state, page contents and form data may be processed outside the local machine. Review provider retention and contractual terms before sending personal data. Confirmation tokens live in process memory and disappear on server restart. Preparation and finalization are separate runs, so site state may change. Local validation cannot prove that the external browser agent obeyed every instruction or that its reported site evidence is genuine. No real booking, cancellation or payment was performed in this verification. This MVP is not security-certified.
