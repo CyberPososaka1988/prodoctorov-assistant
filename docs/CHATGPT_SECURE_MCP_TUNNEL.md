@@ -87,7 +87,7 @@ TINYFISH_TIMEOUT_SECONDS=105
 4. Свяжите туннель с целевым ChatGPT workspace.
 5. Создайте отдельный runtime API key с минимальными правами Tunnels Read + Use.
 
-Не создавайте Admin key для runtime-процесса. Не передавайте значения ключей в чат или Git.
+Не создавайте Admin key для runtime-процесса. Не вводите ключ как литерал команды: используйте скрытый ввод выше или защищённую переменную окружения. Не передавайте значения ключей в чат, Git, аргументы процесса или скриншоты.
 
 ## 3. Настроить tunnel-client для stdio
 
@@ -101,7 +101,10 @@ tunnel-client profiles samples list
 Создайте профиль на основе `sample_mcp_stdio_local`. Пример для macOS/Linux (пути и значения — локальные):
 
 ```bash
-export CONTROL_PLANE_API_KEY="значение runtime key"
+printf "Runtime API key: "
+read -r -s CONTROL_PLANE_API_KEY
+printf "\\n"
+export CONTROL_PLANE_API_KEY
 export CONTROL_PLANE_TUNNEL_ID="значение tunnel_id"
 
 tunnel-client init \
