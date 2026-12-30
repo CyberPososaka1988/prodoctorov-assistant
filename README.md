@@ -36,7 +36,6 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-cp .env.example .env
 ~~~
 
 ### Windows PowerShell
@@ -49,10 +48,9 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-Copy-Item .env.example .env
 ~~~
 
-Установите секреты в текущей оболочке или менеджере секретов. Не коммитьте .env.
+Файл .env.example содержит шаблон переменных. Сервер не загружает .env автоматически: задайте переменные в текущей оболочке или в менеджере секретов.
 
 macOS/Linux:
 ~~~bash
