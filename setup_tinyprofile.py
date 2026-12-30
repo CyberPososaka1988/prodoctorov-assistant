@@ -174,8 +174,8 @@ def run_interactive(profile_id: str, login_url: str, timeout_seconds: int, api_k
             # The page can remain interactive even if a network-idle/load event
             # never arrives; the user can inspect it directly.
             pass
-        print(f"Текущая страница: {page.url}")
-        print(f"Заголовок: {page.title()}")
+        # Do not print page URLs or titles: either may contain account or session data.
+        print("Удалённый браузер готов; адрес страницы и данные аккаунта не выводятся.")
         inspector = get_inspector_url(session["base_url"])
         if not webbrowser.open(inspector, new=2):
             raise RuntimeError("Не удалось открыть локальный DevTools inspector TinyFish")
