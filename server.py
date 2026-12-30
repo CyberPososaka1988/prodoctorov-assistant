@@ -44,6 +44,17 @@ def _setting(name: str, default: float, low: float, high: float, *, integer: boo
 
 TIMEOUT = _setting("TINYFISH_TIMEOUT_SECONDS", 150, 45, 900)
 MAX_DOCTORS = int(_setting("MAX_DOCTORS", 8, 1, 15, integer=True))
+
+_proxy_enabled_raw = os.getenv("TINYFISH_PROXY_ENABLED", "true").strip().lower()
+if _proxy_enabled_raw not in {"true", "false", "1", "0", "yes", "no"}:
+    CONFIG_ERRORS.append("TINYFISH_PROXY_ENABLED: требуется true или false")
+    PROXY_ENABLED = True
+else:
+    PROXY_ENABLED = _proxy_enabled_raw in {"true", "1", "yes"}
+PROXY_COUNTRY = os.getenv("TINYFISH_PROXY_COUNTRY_CODE", "RU").strip().upper()
+if not re.fullmatch(r"[A-Z]{2}", PROXY_COUNTRY):
+    CONFIG_ERRORS.append("TINYFISH_PROXY_COUNTRY_CODE: требуется двухбуквенный ISO-код страны")
+    PROXY_COUNTRY = "RU"
 TTL = 600
 MAX_PENDING = 128
 PENDING: dict[str, dict[str, Any]] = {}
@@ -244,6 +255,7 @@ def run(url: str, goal: str, schema: dict[str, Any] | None = None, *, signed_in:
     payload: dict[str, Any] = {
         "url": url, "goal": SAFETY + "\n\n" + goal,
         "browser_profile": "lite",
+        "proxy_config": {"enabled": PROXY_ENABLED, "country_code": PROXY_COUNTRY},
         "agent_config": {"max_duration_seconds": int(min(max(TIMEOUT - 15, 30), 300))},
     }
     if schema is not None:
@@ -376,7 +388,9 @@ def get_status() -> dict[str, Any]:
     return {"status": status, "transport": "stdio", "api_key_configured": bool(KEY),
             "profile_configured": profile, "public_tools_ready": bool(KEY) and not CONFIG_ERRORS,
             "account_tools_ready": bool(KEY) and profile and not CONFIG_ERRORS,
-            "timeout_seconds": TIMEOUT, "max_doctors": MAX_DOCTORS, "pending_confirmations": pending,
+            "timeout_seconds": TIMEOUT, "max_doctors": MAX_DOCTORS,
+            "proxy_enabled": PROXY_ENABLED, "proxy_country_code": PROXY_COUNTRY if PROXY_ENABLED else None,
+            "pending_confirmations": pending,
             "configuration_errors": list(CONFIG_ERRORS), "live_connection_checked": False}
 
 
