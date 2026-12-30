@@ -89,7 +89,7 @@ cp -n .env.example .env
 
 Краткий порядок:
 1. Настройте локальный `.env` и проверьте сервер через `python server.py --check`.
-2. Создайте OpenAI Secure MCP Tunnel в [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels), привяжите его к нужному ChatGPT workspace и создайте runtime key с Tunnels Read + Use.
+2. Создайте OpenAI Secure MCP Tunnel в [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels) (для создания нужны Tunnels Read + Manage), привяжите его к нужному ChatGPT workspace и создайте runtime key с Tunnels Read + Use.
 3. Установите официальный [openai/tunnel-client](https://github.com/openai/tunnel-client), настройте профиль на основе `sample_mcp_stdio_local` с командой запуска локального `server.py`.
 4. Выполните `tunnel-client doctor`, затем оставьте `tunnel-client run` работающим.
 5. В ChatGPT добавьте custom MCP server с Connection = **Tunnel**, выберите этот tunnel ID и проверьте обнаружение инструментов.
