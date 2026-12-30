@@ -1,27 +1,50 @@
-# Security and readiness report
+# Проверка реализации и готовности
 
-## Implemented
-- Public search, profile inspection and availability checks are read-only.
-- Personal-account actions require TINYFISH_PROFILE_ID and reuse the user's Browser Context Profile.
-- Booking, cancellation and payment have separate prepare/confirm stages.
-- Confirmation tokens are random, action-bound, single-use and expire after 10 minutes.
-- Payment requires a separate approval.
-- Final runs re-check critical details; discrepancies must stop the operation.
-- Doctor URLs are restricted to HTTPS prodoctorov.ru subdomains; payment URLs require HTTPS.
-- Remote error bodies are not returned to callers.
+## Область изменений
 
-## Local tests
-- python -m py_compile server.py tests/test_server.py — passed.
-- python -m unittest discover -s tests -v — 8 tests passed.
+- Сохранены инструменты поиска, чтения и двухэтапных действий.
+- Добавлена локальная диагностика `get_status` и `python server.py --check`.
+- Настройки читаются из окружения и локального `.env`; диагностика не раскрывает секреты.
+- HTTP-ответ TinyFish и структурированные результаты проверяются до использования.
+- Подготовка критических действий отклоняет неполные и несовпадающие сведения.
+- Подтверждения используют отдельные копии данных и атомарное одноразовое потребление токенов.
+- Финальный результат отделён от факта завершения браузерного запуска; требуются данные подтверждения сайта.
+- При неопределённом исходе автоматический повтор действия не выполняется.
 
-Tests use a FastMCP stub if the real runtime is unavailable. They do not prove the real MCP runtime starts or that live ProDoctorov workflows complete.
+## Воспроизводимые локальные проверки
 
-## Not live-verified
-- Real TinyFish API calls with an account key.
-- Browser Context Profile authorization/expiry.
-- Live booking, cancellation or payment on ProDoctorov.
-- Current website UI and payment-provider handoff.
-- End-to-end installation in a desktop MCP client.
+Проверено 30 декабря 2026 года: Python 3.12.16, MCP SDK 1.29.0, 50 тестов прошли.
+В этот прогон входят настоящий stdio handshake и получение 12 инструментов MCP.
+Внешний HTTP заменён тестовыми ответами; реальные операции на сайте не выполнялись.
 
-## Residual risks
-TinyFish is a third-party browser processor. Personal data, session state, page contents and form data may be processed outside the local machine. Review provider retention and contractual terms before sending personal data. Confirmation tokens live in process memory and disappear on server restart. Preparation and finalization are separate runs, so site state may change. This MVP is not security-certified.
+```bash
+python -m compileall -q server.py tests
+python -m unittest discover -s tests -v
+python server.py --check
+```
+
+Набор тестов использует настоящий MCP SDK. Проверка stdio запускает отдельный процесс, инициализирует сессию, получает список инструментов и вызывает инструменты через MCP. Прежняя подмена SDK заглушкой удалена.
+
+Внешние HTTP-ответы подставляются в тестах. Проверяются недопустимые входные данные, ответ провайдера, подготовка действий, привязка и срок действия токенов, однократное потребление и отсутствие повторной отправки после неопределённого исхода. GitHub Actions настроен для Python 3.11 и 3.12.
+
+Фактический результат конкретного прогона определяется выводом команд и соответствующим запуском CI. Этот документ не заменяет журнал выполнения и не приписывает локальным тестам проверку внешнего сайта.
+
+## Не проверено на реальном сайте
+
+В среде разработки не настроены API-ключ TinyFish и авторизованный Browser Context Profile. Поэтому не выполнялись:
+
+- Реальный платный запуск TinyFish и проверка действительности ключа.
+- Проверка входа и срока действия сессии пользователя.
+- Запись к врачу, отмена записи или оплата.
+- Проверка текущего интерфейса ПроДокторов и перехода к платёжному провайдеру.
+- Проверка установки в конкретном настольном MCP-клиенте пользователя.
+
+Локальный MCP smoke test подтверждает протокольное соединение с процессом сервера, но не весь пользовательский сценарий в конкретном клиенте.
+
+## Оставшиеся ограничения
+
+Подготовка и подтверждение — отдельные браузерные запуски. Состояние сайта может измениться. Инструкции внешнему агенту и последующая проверка результата не равнозначны транзакционной гарантии.
+
+Токен подтверждения защищает от повторного использования подготовленного действия, но не удостоверяет человеческое согласие. Ассистент/клиент обязан получить согласие на конкретные условия. В памяти процесса остаются только временные ожидания подтверждения; перезапуск их удаляет.
+
+TinyFish обрабатывает переданные ему личные данные и страницы. Проект не является сертифицированной медицинской или платёжной системой. Подробные границы описаны в [SECURITY.md](SECURITY.md).
