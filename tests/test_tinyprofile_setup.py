@@ -44,6 +44,25 @@ class TinyProfileSetupTests(unittest.TestCase):
             setup.start_setup_session("prof/a", setup.DEFAULT_LOGIN_URL, 1800, "k")
         self.assertIn("/profiles/prof%2Fa/setup-session", post.call_args.args[0])
 
+    def test_inspector_url_uses_first_nonblank_page(self):
+        pages = [
+            {"url": "about:blank", "devtoolsFrontendUrl": "/devtools/blank"},
+            {"url": "https://prodoctorov.ru/profile/login/", "devtoolsFrontendUrl": "/devtools/page/1"},
+        ]
+        request = httpx.Request("GET", "https://session.example.test/pages")
+        result = httpx.Response(200, json=pages, request=request)
+        with patch.object(setup.httpx, "get", return_value=result):
+            inspector = setup.get_inspector_url("https://session.example.test")
+        self.assertEqual(inspector, "https://session.example.test/devtools/page/1")
+
+    def test_inspector_url_rejects_cross_origin_target(self):
+        pages = [{"url": "https://prodoctorov.ru/", "devtoolsFrontendUrl": "https://evil.example/inspect"}]
+        request = httpx.Request("GET", "https://session.example.test/pages")
+        result = httpx.Response(200, json=pages, request=request)
+        with patch.object(setup.httpx, "get", return_value=result):
+            with self.assertRaises(RuntimeError):
+                setup.get_inspector_url("https://session.example.test", attempts=1)
+
     def test_setup_rejects_non_prodoctorov_urls_before_network(self):
         for url in ("http://prodoctorov.ru/", "https://prodoctorov.ru.evil.test/", "https://example.com/"):
             with self.subTest(url=url), patch.object(setup.httpx, "post") as post:
