@@ -1,21 +1,33 @@
-import importlib, os, sys, types, unittest
+import asyncio
+import importlib
+import os
+import sys
+import unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from mcp.server.fastmcp import FastMCP
+
 ROOT=Path(__file__).resolve().parents[1]
-if "mcp.server.fastmcp" not in sys.modules:
-    mcp=types.ModuleType("mcp"); server_pkg=types.ModuleType("mcp.server"); fast=types.ModuleType("mcp.server.fastmcp")
-    class FastMCP:
-        def __init__(self,*a,**k): pass
-        def tool(self,*a,**k): return lambda fn: fn
-        def run(self): pass
-    fast.FastMCP=FastMCP
-    sys.modules.update({"mcp":mcp,"mcp.server":server_pkg,"mcp.server.fastmcp":fast})
 sys.path.insert(0,str(ROOT)); server=importlib.import_module("server")
 
 class Tests(unittest.TestCase):
+    def setUp(self):
+        server.PENDING.clear()
+
+    def tearDown(self):
+        server.PENDING.clear()
+
     def test_tools_registered(self):
-        for n in ("search_doctors","inspect_doctor","check_availability","check_existing_appointments","prepare_booking","confirm_booking","prepare_cancellation","confirm_cancellation","prepare_payment","confirm_payment"):
-            self.assertTrue(callable(getattr(server,n)))
+        self.assertIsInstance(server.mcp, FastMCP)
+        registered = {tool.name for tool in asyncio.run(server.mcp.list_tools())}
+        expected = {
+            "search_doctors", "inspect_doctor", "check_availability",
+            "check_existing_appointments", "prepare_booking", "confirm_booking",
+            "prepare_cancellation", "confirm_cancellation", "prepare_payment",
+            "confirm_payment", "cancel_appointment",
+        }
+        self.assertTrue(expected.issubset(registered), expected - registered)
     def test_doctor_url_allowlist(self):
         self.assertEqual(server.doctor_url("https://prodoctorov.ru/vrach/1/"),"https://prodoctorov.ru/vrach/1/")
         self.assertEqual(server.doctor_url("https://spb.prodoctorov.ru/vrach/1/"),"https://spb.prodoctorov.ru/vrach/1/")
