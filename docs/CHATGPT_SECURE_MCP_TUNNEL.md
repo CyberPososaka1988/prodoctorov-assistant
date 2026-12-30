@@ -41,14 +41,14 @@ TinyFish TinyAgent -> ПроДокторов
 
 ## Что требуется
 
-1. Доступ к Platform Tunnels и право создать/использовать туннель.
+1. Право создать/изменить туннель: Tunnels Read + Manage в Platform organization.
 2. `tunnel_id`, созданный в [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels).
-3. Runtime API key с минимальными правами Tunnels Read + Use. Не используйте Admin API key для постоянно работающего клиента.
+3. Отдельный runtime API key с минимальными правами Tunnels Read + Use. Не используйте Admin API key для постоянно работающего клиента.
 4. Установленный `tunnel-client` из официального репозитория [openai/tunnel-client](https://github.com/openai/tunnel-client).
 5. Рабочая локальная копия проекта, Python 3.11+ и настроенный локальный `.env`.
-6. Возможность добавлять custom MCP servers в целевой ChatGPT workspace. Это отдельно регулируется планом и политиками workspace.
+6. Разрешение добавлять custom MCP servers в целевой ChatGPT workspace.
 
-Требуемые права на туннель и разрешение добавлять custom MCP servers в ChatGPT — разные вещи. Если туннель не отображается, проверьте его привязку к нужному ChatGPT workspace и право Tunnels Use.
+Права Platform и ChatGPT независимы: создателю туннеля нужны Tunnels Read + Manage; runtime key и оператор приложения, который выбирает/использует туннель, должны иметь Tunnels Read + Use. Администратор целевого ChatGPT workspace отдельно разрешает custom MCP servers. Если туннель не отображается, проверьте association туннеля с нужным workspace и обе группы разрешений.
 
 ## 1. Подготовить локальный MCP-сервер
 
@@ -65,6 +65,18 @@ TinyFish TinyAgent -> ПроДокторов
 python server.py --check
 ```
 
+### Таймауты для Secure MCP Tunnel
+
+У Secure MCP Tunnel есть абсолютный deadline одного MCP-запроса — 120 секунд, включая ожидание в очереди. В текущем сервере `TINYFISH_TIMEOUT_SECONDS` управляет HTTP timeout, а бюджет TinyFish agent равен `min(timeout - 15, 300)`. Поэтому значение по умолчанию `150` может превысить deadline туннеля.
+
+Для вызовов через ChatGPT Tunnel рекомендуется установить в локальном `.env`:
+
+```dotenv
+TINYFISH_TIMEOUT_SECONDS=105
+```
+
+Это ограничивает HTTP ожидание 105 секундами и бюджет TinyFish agent 90 секундами, оставляя около 15 секунд запаса до tunnel deadline. Если реальная операция регулярно не укладывается, она может завершиться таймаутом; не увеличивайте значение выше 105 для этого транспорта без отдельного решения о переносе долгих операций в асинхронную модель. Для других MCP-клиентов прежний диапазон настройки остаётся доступным.
+
 Затем запустите обычный stdio MCP-сервер локально в тестовом MCP-клиенте и убедитесь, что он отдаёт список инструментов. Сам по себе успешный `--check` не проверяет ключ TinyFish, авторизацию профиля или доступность ПроДокторов.
 
 ## 2. Создать Secure MCP Tunnel
@@ -72,7 +84,7 @@ python server.py --check
 1. Откройте [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels).
 2. Выберите нужную Platform organization.
 3. Создайте туннель и сохраните `tunnel_id`.
-4. Убедитесь, что туннель связан с тем ChatGPT workspace, где будет создан custom MCP app.
+4. Свяжите туннель с целевым ChatGPT workspace.
 5. Создайте отдельный runtime API key с минимальными правами Tunnels Read + Use.
 
 Не создавайте Admin key для runtime-процесса. Не передавайте значения ключей в чат или Git.
@@ -139,6 +151,8 @@ tunnel-client run --profile prodoctorov-local
 При проблеме сначала проверьте `tunnel-client doctor --profile prodoctorov-local --explain`, состояние процесса и привязку tunnel/workspace. Не меняйте Browser Context Profile и не повторяйте запросы к ПроДокторов вслепую.
 
 ## Ограничения и безопасность
+
+- Абсолютный deadline одного запроса Secure MCP Tunnel — 120 секунд. Для текущего синхронного TinyFish вызова используйте `TINYFISH_TIMEOUT_SECONDS=105`; большие значения могут обрываться на стороне туннеля раньше, чем завершится агент.
 
 - Secure MCP Tunnel — транспорт, а не способ обхода 403, CAPTCHA или иных защит ПроДокторов.
 - Если TinyFish не может открыть сайт, подключение MCP к ChatGPT не исправит эту проблему.
