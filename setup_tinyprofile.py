@@ -8,7 +8,9 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from urllib.parse import quote, urlparse
+import time
+import webbrowser
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 from dotenv import load_dotenv
@@ -96,6 +98,46 @@ def start_setup_session(
     }
 
 
+def get_inspector_url(base_url: str, attempts: int = 20) -> str:
+    """Resolve TinyFish's documented live DevTools inspector for a non-blank page."""
+    base = base_url.rstrip("/") + "/"
+    base_host = (urlparse(base_url).hostname or "").lower()
+    for attempt in range(attempts):
+        try:
+            response = httpx.get(
+                urljoin(base, "pages"),
+                timeout=5,
+                trust_env=False,
+                follow_redirects=False,
+            )
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"Не удалось получить список страниц TinyFish: {type(exc).__name__}") from exc
+        if not 200 <= response.status_code < 300:
+            raise RuntimeError(f"TinyFish session pages вернул HTTP {response.status_code}")
+        try:
+            pages = response.json()
+        except ValueError as exc:
+            raise RuntimeError("TinyFish session pages вернул некорректный JSON") from exc
+        if not isinstance(pages, list):
+            raise RuntimeError("TinyFish session pages вернул неожиданный формат")
+        page = next(
+            (item for item in pages if isinstance(item, dict)
+             and item.get("url") not in ("", "about:blank", "about:newtab")),
+            None,
+        )
+        if page:
+            raw_url = page.get("devtoolsFrontendUrl")
+            if isinstance(raw_url, str) and raw_url.strip():
+                inspector = urljoin(base, raw_url)
+                parsed = urlparse(inspector)
+                if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() != base_host:
+                    raise RuntimeError("TinyFish вернул DevTools inspector URL с неожиданным origin")
+                return inspector
+        if attempt + 1 < attempts:
+            time.sleep(1)
+    raise RuntimeError("TinyFish не опубликовал DevTools inspector для страницы входа")
+
+
 def save_setup_session(profile_id: str, session_id: str, api_key: str) -> dict:
     if not profile_id.strip() or not session_id.strip():
         raise ValueError("Для сохранения нужны profile_id и session_id")
@@ -134,8 +176,12 @@ def run_interactive(profile_id: str, login_url: str, timeout_seconds: int, api_k
             pass
         print(f"Текущая страница: {page.url}")
         print(f"Заголовок: {page.title()}")
-        print("Выполните вход вручную в открытом браузере. Не передавайте пароль или OTP в чат.")
-        print("После успешного входа откройте личный кабинет ПроДокторов.")
+        inspector = get_inspector_url(session["base_url"])
+        if not webbrowser.open(inspector, new=2):
+            raise RuntimeError("Не удалось открыть локальный DevTools inspector TinyFish")
+        print("Открыл DevTools inspector удалённого браузера в локальном браузере.")
+        print("В inspector перейдите к странице ПроДокторов и выполните вход вручную.")
+        print("Не передавайте пароль или OTP в чат. После успешного входа откройте личный кабинет.")
         confirmation = input("Для сохранения состояния введите SAVE; для отказа — любое другое значение: ").strip()
         if confirmation != "SAVE":
             print("Сохранение отменено пользователем. Профиль не изменён.")
