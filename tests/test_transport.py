@@ -72,6 +72,7 @@ class TransportTests(unittest.TestCase):
         self.assertTrue(payload["use_profile"])
         self.assertEqual(payload["profile_id"], "test-profile")
         self.assertEqual(payload["browser_profile"], "lite")
+        self.assertNotIn("proxy_config", payload)
 
     def test_public_run_does_not_attach_personal_browser_profile(self):
         with patch.dict(os.environ, {"TINYFISH_PROFILE_ID": "test-profile"}), patch.object(server.httpx, "post", return_value=response({"status": "COMPLETED", "result": {"ok": True}})) as post:
