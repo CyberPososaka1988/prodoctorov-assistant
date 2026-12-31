@@ -95,6 +95,60 @@ class TinyProfileSetupTests(unittest.TestCase):
         self.assertEqual(post.call_args.args[0], f"{setup.API_BASE}/profiles/prof_existing/save")
         self.assertEqual(post.call_args.kwargs["json"], {"session_id": "sess-1"})
 
+    def test_cancel_uses_official_setup_session_cancel_endpoint(self):
+        with patch.object(setup.httpx, "post", return_value=response({"cancelled": True})) as post:
+            result = setup.cancel_setup_session("prof_existing", "sess-1", "k")
+        self.assertEqual(result, {"cancelled": True})
+        self.assertEqual(
+            post.call_args.args[0],
+            f"{setup.API_BASE}/profiles/prof_existing/setup-session/cancel",
+        )
+        self.assertEqual(post.call_args.kwargs["json"], {"session_id": "sess-1"})
+
+    def test_interactive_decline_cancels_temporary_session(self):
+        import builtins
+        import sys
+        from types import ModuleType, SimpleNamespace
+
+        page = SimpleNamespace(
+            url="https://prodoctorov.ru/profile/login/",
+            wait_for_load_state=lambda *args, **kwargs: None,
+        )
+        browser = SimpleNamespace(contexts=[SimpleNamespace(pages=[page])])
+        playwright = SimpleNamespace(
+            chromium=SimpleNamespace(connect_over_cdp=lambda _: browser)
+        )
+        class Manager:
+            def __enter__(self):
+                return playwright
+
+            def __exit__(self, *args):
+                return False
+
+        manager = Manager()
+        package = ModuleType("playwright")
+        package.__path__ = []
+        api = ModuleType("playwright.sync_api")
+        api.sync_playwright = lambda: manager
+
+        with (
+            patch.dict(sys.modules, {"playwright": package, "playwright.sync_api": api}),
+            patch.object(setup, "start_setup_session", return_value={
+                "session_id": "sess-1",
+                "cdp_url": "wss://browser.example.test/cdp",
+                "base_url": "https://browser.example.test",
+            }),
+            patch.object(setup, "get_inspector_url", return_value="https://browser.example.test/devtools"),
+            patch.object(setup.webbrowser, "open", return_value=True),
+            patch.object(builtins, "input", return_value="NO"),
+            patch.object(setup, "save_setup_session") as save,
+            patch.object(setup, "cancel_setup_session") as cancel,
+        ):
+            setup.run_interactive("prof_existing", setup.DEFAULT_LOGIN_URL, 1800, "k")
+
+        save.assert_not_called()
+        cancel.assert_called_once_with("prof_existing", "sess-1", "k")
+
     def test_http_error_body_is_not_exposed(self):
         marker = "private-session-cookie-marker"
         with patch.object(setup.httpx, "post", return_value=response({"error": marker}, status=403)):
