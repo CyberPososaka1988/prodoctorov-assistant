@@ -118,10 +118,14 @@ class TinyProfileSetupTests(unittest.TestCase):
         playwright = SimpleNamespace(
             chromium=SimpleNamespace(connect_over_cdp=lambda _: browser)
         )
-        manager = SimpleNamespace(
-            __enter__=lambda self: playwright,
-            __exit__=lambda self, *args: False,
-        )
+        class Manager:
+            def __enter__(self):
+                return playwright
+
+            def __exit__(self, *args):
+                return False
+
+        manager = Manager()
         package = ModuleType("playwright")
         package.__path__ = []
         api = ModuleType("playwright.sync_api")
