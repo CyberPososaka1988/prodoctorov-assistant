@@ -157,7 +157,7 @@
 
 Источник контракта: [TinyFish TinyProfiles API — Cancel a Setup Session](https://tinyfish.mintlify.app/tinyagent/api/profiles).
 
-CI для коммита `2fa90df79cd38c2a2c6cabb59b4c8182d26541e9` (run `52928647603`) проверяет Python 3.11 и 3.12. На момент последнего обновления документа job Python 3.11 завершился успешно; Python 3.12 ещё выполнялся. Финальный статус следует сверить в [GitHub Actions run 52928647603](https://github.com/CyberPososaka1988/prodoctorov-assistant/actions/runs/52928647603).
+CI для коммита `2fa90df79cd38c2a2c6cabb59b4c8182d26541e9` (run `52928647603`) завершился успешно на Python 3.11 и 3.12; в обоих job прошли компиляция, unit tests + MCP protocol smoke test и `server.py --check`. Последний документальный коммит `917f582ad6ea40ff8307c1524029a69f28e9f7e0` также прошёл CI на Python 3.11 и 3.12: [GitHub Actions run 52928725747](https://github.com/CyberPososaka1988/prodoctorov-assistant/actions/runs/52928725747).
 
 ## Ранее проведённый аудит и тесты
 
