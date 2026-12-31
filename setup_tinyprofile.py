@@ -145,6 +145,14 @@ def save_setup_session(profile_id: str, session_id: str, api_key: str) -> dict:
     return _post_json(path, {"session_id": session_id}, api_key)
 
 
+def cancel_setup_session(profile_id: str, session_id: str, api_key: str) -> dict:
+    """Cancel an unsaved setup browser and discard its temporary state."""
+    if not profile_id.strip() or not session_id.strip():
+        raise ValueError("Для отмены нужны profile_id и session_id")
+    path = f"/profiles/{quote(profile_id, safe='')}/setup-session/cancel"
+    return _post_json(path, {"session_id": session_id}, api_key)
+
+
 def run_interactive(profile_id: str, login_url: str, timeout_seconds: int, api_key: str) -> None:
     try:
         from playwright.sync_api import sync_playwright
@@ -157,49 +165,64 @@ def run_interactive(profile_id: str, login_url: str, timeout_seconds: int, api_k
 
     login_url = _validate_login_url(login_url)
     session = start_setup_session(profile_id, login_url, timeout_seconds, api_key)
+    saved = False
     print("TinyFish вернул управляемый setup-сеанс.")
     print("Открываю удалённый браузер через CDP; секреты и cookies не выводятся.")
 
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.connect_over_cdp(session["cdp_url"])
-        if not browser.contexts:
-            raise RuntimeError("В CDP-сеансе отсутствует browser context")
-        context = browser.contexts[0]
-        # TinyFish starts the requested navigation asynchronously. Wait for its
-        # non-blank target instead of racing it with a second page.goto().
-        inspector = get_inspector_url(session["base_url"])
-        page = next(
-            (item for item in context.pages if item.url not in ("", "about:blank", "about:newtab")),
-            None,
-        )
-        if page is None:
-            raise RuntimeError("TinyFish не открыл целевую страницу в CDP-сеансе")
-        try:
-            page.wait_for_load_state("domcontentloaded", timeout=30000)
-        except Exception:
-            # The page can remain interactive even if a network-idle/load event
-            # never arrives; the user can inspect it directly.
-            pass
-        # Do not print page URLs or titles: either may contain account or session data.
-        print("Удалённый браузер готов; адрес страницы и данные аккаунта не выводятся.")
-        if not webbrowser.open(inspector, new=2):
-            raise RuntimeError("Не удалось открыть локальный DevTools inspector TinyFish")
-        print("Открыл DevTools inspector удалённого браузера в локальном браузере.")
-        print("В inspector перейдите к странице ПроДокторов и выполните вход вручную.")
-        print("Не передавайте пароль или OTP в чат. После успешного входа откройте личный кабинет.")
-        confirmation = input("Для сохранения состояния введите SAVE; для отказа — любое другое значение: ").strip()
-        if confirmation != "SAVE":
-            print("Сохранение отменено пользователем. Профиль не изменён.")
-            return
-        current_host = (urlparse(page.url).hostname or "").lower().rstrip(".")
-        if not (current_host == "prodoctorov.ru" or current_host.endswith(".prodoctorov.ru")):
-            raise RuntimeError("Текущая страница не на домене ПроДокторов; состояние не сохранено")
-        saved = save_setup_session(profile_id, session["session_id"], api_key)
-        print("TinyFish принял запрос на сохранение setup-сеанса.")
-        if saved:
-            print("Ответ API получен. Проверьте signed_in_sites через список профилей.")
-        else:
-            print("API вернул успешный пустой ответ. Проверьте signed_in_sites через список профилей.")
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp(session["cdp_url"])
+            if not browser.contexts:
+                raise RuntimeError("В CDP-сеансе отсутствует browser context")
+            context = browser.contexts[0]
+            # TinyFish starts the requested navigation asynchronously. Wait for its
+            # non-blank target instead of racing it with a second page.goto().
+            inspector = get_inspector_url(session["base_url"])
+            page = next(
+                (item for item in context.pages if item.url not in ("", "about:blank", "about:newtab")),
+                None,
+            )
+            if page is None:
+                raise RuntimeError("TinyFish не открыл целевую страницу в CDP-сеансе")
+            try:
+                page.wait_for_load_state("domcontentloaded", timeout=30000)
+            except Exception:
+                # The page can remain interactive even if a network-idle/load event
+                # never arrives; the user can inspect it directly.
+                pass
+            # Do not print page URLs or titles: either may contain account or session data.
+            print("Удалённый браузер готов; адрес страницы и данные аккаунта не выводятся.")
+            if not webbrowser.open(inspector, new=2):
+                raise RuntimeError("Не удалось открыть локальный DevTools inspector TinyFish")
+            print("Открыл DevTools inspector удалённого браузера в локальном браузере.")
+            print("В inspector перейдите к странице ПроДокторов и выполните вход вручную.")
+            print("Не передавайте пароль или OTP в чат. После успешного входа откройте личный кабинет.")
+            confirmation = input("Для сохранения состояния введите SAVE; для отказа — любое другое значение: ").strip()
+            if confirmation != "SAVE":
+                print("Сохранение отменено пользователем. Временный сеанс будет закрыт.")
+                return
+            current_host = (urlparse(page.url).hostname or "").lower().rstrip(".")
+            if not (current_host == "prodoctorov.ru" or current_host.endswith(".prodoctorov.ru")):
+                raise RuntimeError("Текущая страница не на домене ПроДокторов; состояние не сохранено")
+            saved_result = save_setup_session(profile_id, session["session_id"], api_key)
+            saved = True
+            print("TinyFish принял запрос на сохранение setup-сеанса.")
+            if saved_result:
+                print("Ответ API получен. Проверьте signed_in_sites через список профилей.")
+            else:
+                print("API вернул успешный пустой ответ. Проверьте signed_in_sites через список профилей.")
+    finally:
+        if not saved:
+            try:
+                cancel_setup_session(profile_id, session["session_id"], api_key)
+                print("Временный setup-сеанс закрыт; сохранённый профиль не изменён.")
+            except Exception as exc:
+                # Do not hide the original failure or print API response/session data.
+                print(
+                    "Не удалось подтвердить закрытие временного setup-сеанса "
+                    f"({type(exc).__name__}); он может завершиться по тайм-ауту.",
+                    file=sys.stderr,
+                )
 
 
 def main(argv: list[str] | None = None) -> int:
